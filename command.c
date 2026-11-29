@@ -458,7 +458,7 @@ void help(void)
 	strp++;
     }
     wmove(hw, LINES-1, 0);
-    wprintw(hw, JSTR("--スペースを押してください--", "--Press space to continue--"));
+    waddstr(hw, JSTR("--スペースを押してください--", "--Press space to continue--"));
     wrefresh(hw);
     w_wait_for(hw,' ');
     wmove(stdscr, 0, 0);
