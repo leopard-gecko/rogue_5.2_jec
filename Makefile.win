@@ -9,7 +9,7 @@ $(error PDC_BACKEND was removed; Windows uses the VT backend)
 endif
 PROG ?=
 PROGRAM ?= $(if $(PROG),$(PROG),rogue)
-DISTNAME ?= rogue52_005
+DISTNAME ?= rogue52_006
 DEFAULT_LANGUAGE ?= 0
 DEFAULT_COLOR ?= 1
 DEFAULT_CURSOR ?= 0

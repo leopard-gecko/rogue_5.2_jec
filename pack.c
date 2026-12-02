@@ -105,6 +105,9 @@ void add_pack(THING * obj, bool silent)
 	    detach(lvl_obj, obj);
 	    jrogue_mvaddch(hero.y, hero.x, floor);
 	    chat(hero.y, hero.x) = floor;
+	    /* Remove monsters' references before freeing the scroll. */
+	    update_mdest(obj);
+	    discard(obj);
 	    msg(JSTR("拾いあげたとたん、巻き物はちりになってしまった。", "the scroll turns to dust as you pick it up"));
 	    return;
 	}
@@ -275,6 +278,7 @@ void pick_up(char ch)
 #ifdef WIZARD
 	    debug(JSTR("どこで'%s'なんかを拾ったの？？？", "Where did you pick a '%s' up???"), unctrol(ch));
 #endif
+            /* FALLTHROUGH */
 	case ARMOR:
 	case POTION:
 	case FOOD:

@@ -1979,7 +1979,9 @@ int rs_save_file(FILE *savef)
 
 int rs_restore_file(int inf)
 {
+#ifndef WIZARD
     bool junk;
+#endif
     int endian = 0x01020304;
     big_endian = ( *((char *)&endian) == 0x01 );
     

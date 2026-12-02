@@ -30,7 +30,7 @@
 */
 
 #if defined(_WIN32)
-#include <Windows.h>
+#include <windows.h>
 #include <process.h>
 #include <sys/types.h>
 #include <io.h>
@@ -1196,5 +1196,13 @@ int md_readchar(WINDOW *win)
 
     uindex = -1;
 
+    /* With keypad enabled, curses may return KEY_BACKSPACE (often 263)
+     * for Ctrl-H.  Masking it to 8 bits would turn it into ^G (7),
+     * breaking the wizard Ctrl-H command on some terminals.  Text fields
+     * use their own editing input and are unaffected by this mapping. */
+#ifdef KEY_BACKSPACE
+    if (ch == KEY_BACKSPACE)
+        ch = '\b';
+#endif
     return(ch & 0xFF);
 }

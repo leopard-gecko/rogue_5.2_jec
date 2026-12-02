@@ -116,10 +116,18 @@ score_print_row(unsigned long rank, unsigned int points, const char *name,
     int budget, name_cols;
 
     snprintf(prefix, sizeof prefix, "%2lu %5u ", rank, points);
+    snprintf(suffix, sizeof suffix, "%s", description);
     if (annotation != NULL)
-        snprintf(suffix, sizeof suffix, "%s%s", description, annotation);
-    else
-        snprintf(suffix, sizeof suffix, "%s", description);
+    {
+        size_t used = strlen(suffix);
+        size_t remaining = sizeof suffix - used - 1;
+        size_t append_len = strlen(annotation);
+
+        if (append_len > remaining)
+            append_len = remaining;
+        memcpy(suffix + used, annotation, append_len);
+        suffix[used + append_len] = '\0';
+    }
     budget = 79 - rogue_display_width(prefix) - (punctuation ?
              (jrogue_lang_is_japanese ? 2 : 1) : 0);
     if (budget < 0)

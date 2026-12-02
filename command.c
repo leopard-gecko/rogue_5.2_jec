@@ -106,7 +106,9 @@ void command(void)
 		newcount = TRUE;
 		while (isdigit(ch))
 		{
-		    count = count * 10 + (ch - '0');
+		    /* Match the original 5.2 limit; avoid signed overflow. */
+		    if (count < 1000)
+			count = count * 10 + (ch - '0');
 		    ch = readchar();
 		}
 		countch = ch;
@@ -282,7 +284,8 @@ void command(void)
 			{
 			    register THING *item;
 
-			    if ((item = get_item(JSTR("つえをチャージする", "charge"), STICK)) != NULL)
+			    if ((item = get_item(JSTR("つえをチャージする", "charge"), STICK)) != NULL
+				&& item->o_type == STICK)
 				item->o_charges = 10000;
 			}
 			when CTRL('H') :
@@ -304,7 +307,10 @@ void command(void)
 			    obj->o_count = 1;
 			    obj->o_group = 0;
 			    add_pack(obj, TRUE);
-			    cur_weapon = obj;
+			    if (pack_char(obj) == '?')
+				discard(obj);
+			    else
+				cur_weapon = obj;
 			    /*
 			     * And his suit of armor
 			     */
@@ -315,8 +321,11 @@ void command(void)
 			    obj->o_flags |= ISKNOW;
 			    obj->o_count = 1;
 			    obj->o_group = 0;
-			    cur_armor = obj;
 			    add_pack(obj, TRUE);
+			    if (pack_char(obj) == '?')
+				discard(obj);
+			    else
+				cur_armor = obj;
 			}
 			otherwise :
 			    illcom(ch);
@@ -611,12 +620,16 @@ void call(void)
 	msg(JSTR("呼び名は？", "call it: "));
     else
 	msg(JSTR("どんな呼び名をつける？", "what do you want to call it? "));
-    if (guess[obj->o_which] != NULL)
-	free(guess[obj->o_which]);
+    /* Copy the existing name before freeing it; the user may cancel. */
     utf8_strlcpy(prbuf, elsewise, PRBUF_SIZE);
     if (get_str_size(prbuf, stdscr, PRBUF_SIZE) == NORM)
     {
-	guess[obj->o_which] = malloc((unsigned int) strlen(prbuf) + 1);
-	utf8_strlcpy(guess[obj->o_which], prbuf, strlen(prbuf) + 1);
+	char *new_guess = malloc(strlen(prbuf) + 1);
+	if (new_guess != NULL)
+	{
+	    utf8_strlcpy(new_guess, prbuf, strlen(prbuf) + 1);
+	    free(guess[obj->o_which]);
+	    guess[obj->o_which] = new_guess;
+	}
     }
 }

@@ -226,12 +226,18 @@ int turn_see(int turn_off)
 {
     register THING *mp;
     register bool can_see, add_new;
+    chtype cell;
 
     add_new = FALSE;
     for (mp = mlist; mp != NULL; mp = next(mp))
     {
 	move(mp->t_pos.y, mp->t_pos.x);
-	can_see = (see_monst(mp) || CCHAR(inch()) == (unsigned char)mp->t_type);
+	cell = inch();
+	/* Color pairs do not affect visibility, but a detected monster's
+	 * reverse-video attribute must not count as normal sight. */
+	can_see = (see_monst(mp) ||
+	           (CCHAR(cell) == (unsigned char)mp->t_type &&
+	            !(cell & (A_STANDOUT | A_REVERSE))));
 	if (turn_off)
 	{
 	    if (!can_see)
