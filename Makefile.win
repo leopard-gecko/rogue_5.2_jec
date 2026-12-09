@@ -9,7 +9,8 @@ $(error PDC_BACKEND was removed; Windows uses the VT backend)
 endif
 PROG ?=
 PROGRAM ?= $(if $(PROG),$(PROG),rogue)
-DISTNAME ?= rogue52_006
+# Distribution filenames are fixed; release numbers belong to Git tags.
+DISTNAME ?= rogue52
 DEFAULT_LANGUAGE ?= 0
 DEFAULT_COLOR ?= 1
 DEFAULT_CURSOR ?= 0
@@ -135,7 +136,6 @@ _dist.win:
 	  for lang in ja en; do \
 	    sed -e 's|@ORIGINAL_PROGRAM@|$(PROGRAM)_original|g' \
 	        -e 's|@PROGRAM@|$(PROGRAM)|g' \
-	        -e 's|@DISTNAME@|$(DISTNAME)|g' \
 	        "windows/README_binary_$$lang.txt" > "$$stage/README_$$lang.txt"; \
 	  done; \
 	  (cd "$$tmp" && zip -qr "$$tmp/archive.zip" "$(DIST_FOLDER)"); \

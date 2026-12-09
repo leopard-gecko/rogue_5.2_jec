@@ -90,20 +90,13 @@ jobs:
         run: |
           set -euo pipefail
           make dist.win
-          shopt -s nullglob
-          archives=(rogue52_*-windows.zip)
-          (( ${#archives[@]} == 1 )) || {
-            echo "Expected one original Windows ZIP, found ${#archives[@]}." >&2
-            exit 1
-          }
-          win_zip="${archives[0]}"
+          win_zip="rogue52-windows.zip"
           test -s "$win_zip"
+          [[ "$(basename "$win_zip")" == "rogue52-windows.zip" ]] || exit 1
           if [[ -n "$REQUESTED_RELEASE" ]]; then
             [[ "$REQUESTED_RELEASE" =~ ^[0-9]{3}$ ]] || exit 1
-            [[ "$(basename "$win_zip")" == "rogue52_${REQUESTED_RELEASE}-windows.zip" ]] || exit 1
           elif [[ "$GITHUB_EVENT_NAME" == 'push' && "${GITHUB_REF_TYPE:-}" == 'tag' ]]; then
             [[ "$GITHUB_REF_NAME" =~ ^v[0-9]{3}$ ]] || exit 1
-            [[ "$(basename "$win_zip")" == "rogue52_${GITHUB_REF_NAME#v}-windows.zip" ]] || exit 1
           fi
           objdump -p rogue52.exe | grep 'DLL Name:' || true
           objdump -p rogue52_original.exe | grep 'DLL Name:' || true
@@ -153,29 +146,21 @@ jobs:
         with:
           ref: ${{ inputs.target_sha || github.sha }}
 
-      - name: Validate release number and generate source archive
+      - name: Validate fixed game version and generate source archive
         env:
           REQUESTED_RELEASE: ${{ inputs.release_number }}
         run: |
           set -euo pipefail
           if [[ -n "$REQUESTED_RELEASE" ]]; then
             [[ "$REQUESTED_RELEASE" =~ ^[0-9]{3}$ ]] || exit 1
-            release_number="$REQUESTED_RELEASE"
           else
             [[ "$GITHUB_REF_NAME" =~ ^v[0-9]{3}$ ]] || exit 1
-            release_number="${GITHUB_REF_NAME#v}"
           fi
-          grep -Fxq "DISTNAME = rogue52_${release_number}" Makefile || {
-            echo "Makefile DISTNAME does not match v${release_number}." >&2; exit 1;
-          }
-          grep -Fxq "DISTNAME ?= rogue52_${release_number}" Makefile.win || {
-            echo "Makefile.win DISTNAME does not match v${release_number}." >&2; exit 1;
-          }
-          grep -Fxq "**Rogue 5.2 JEC ${release_number}**" README.md || {
-            echo "README.md version does not match v${release_number}." >&2; exit 1;
+          grep -Fxq 'char *release = "5.2jec";' vers.c || {
+            echo 'vers.c must declare the fixed game version 5.2jec.' >&2; exit 1;
           }
           make dist.src
-          source_file="rogue52_${release_number}-src.tar.gz"
+          source_file="rogue52-src.tar.gz"
           test -s "$source_file"
           contents=$(tar -tzf "$source_file")
           for item in .github/workflows/build.yml \
@@ -194,5 +179,5 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: release-source-tarball
-          path: 'rogue52_*-src.tar.gz'
+          path: 'rogue52-src.tar.gz'
           if-no-files-found: error

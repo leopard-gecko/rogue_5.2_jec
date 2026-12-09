@@ -84,8 +84,8 @@ jobs:
           }
           source_file="${sources[0]}"
           windows_file="${windows[0]}"
-          [[ "$(basename "$source_file")" == "rogue52_${release_number}-src.tar.gz" ]] || exit 1
-          [[ "$(basename "$windows_file")" == "rogue52_${release_number}-windows.zip" ]] || exit 1
+          [[ "$(basename "$source_file")" == "rogue52-src.tar.gz" ]] || exit 1
+          [[ "$(basename "$windows_file")" == "rogue52-windows.zip" ]] || exit 1
           tar -tzf "$source_file" > /dev/null
           unzip -tq "$windows_file" > /dev/null
           unzip -Z -1 "$windows_file" | grep -Fx 'Rogue 5.2/rogue52.exe' > /dev/null

@@ -25,7 +25,7 @@ def main():
     if not re.fullmatch(r"v[0-9]{3}", args.tag, flags=re.ASCII):
         parser.error("tag must be v followed by exactly three digits")
     release_number = args.tag[1:]
-    expected_name = f"rogue52_{release_number}-src.tar.gz"
+    expected_name = "rogue52-src.tar.gz"
     if args.source.name != expected_name:
         parser.error(f"source archive must be {expected_name}, got {args.source.name}")
     if not args.source.is_file() or args.source.stat().st_size == 0:

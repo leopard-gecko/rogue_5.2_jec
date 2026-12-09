@@ -22,7 +22,9 @@ else ifeq ($(ROGUE_BUILD),unix)
 # See LICENSE.TXT for copyright and licensing information.
 #
 
-DISTNAME = rogue52_006
+# Distribution filenames are fixed; only Git tags and Homebrew versions
+# carry the JEC release number.
+DISTNAME = rogue52
 
 HDRS = rogue.h extern.h jec/language.h jec/unicode_text.h jec/color.h windows/rogue_windows.h
 # The source manifest is authoritative. Derive objects from it so the build

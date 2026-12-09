@@ -1,4 +1,4 @@
-Rogue 5.2 JEC (@DISTNAME@)  Windows Edition
+Rogue 5.2 JEC  Windows Edition
 =============================================
 
 Rogue is a computer role-playing game that originated around 1980. You
@@ -10,7 +10,7 @@ Rogue is also known as the game that gave rise to the genre now called
 properties of unfamiliar items, and every decision can affect the
 outcome of your adventure.
 
-This package contains Rogue 5.2 JEC (@DISTNAME@) for Windows 10 / 11
+This package contains Rogue 5.2 JEC for Windows 10 / 11
 (64-bit). It preserves the basic gameplay of Rogue 5.2 while adding
 Japanese/English language switching, Japanese and emoji input, color
 display, and support for modern terminals and operating systems.

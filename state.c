@@ -1982,6 +1982,7 @@ int rs_restore_file(int inf)
 #ifndef WIZARD
     bool junk;
 #endif
+    char *saved_release = NULL;
     int endian = 0x01020304;
     big_endian = ( *((char *)&endian) == 0x01 );
     
@@ -2016,7 +2017,10 @@ int rs_restore_file(int inf)
     rs_read_rings(inf);
     rs_read_sticks(inf);
 
-    rs_read_new_string(inf, &release);
+    /* Keep the current JEC version visible after restoring older saves.
+     * The saved version string remains part of the on-disk format. */
+    rs_read_new_string(inf, &saved_release);
+    free(saved_release);
     rs_read(inf, whoami, MAXSTR);
     whoami[MAXSTR - 1] = '\0';
     utf8_trim_partial(whoami);

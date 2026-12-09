@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Release tag (test current v006, or prepare new v007)'
+        description: 'Release tag, e.g. v007 (test mode can use an existing tag)'
         type: string
         required: true
       target_commit:
@@ -84,19 +84,12 @@ jobs:
         with:
           ref: ${{ steps.check.outputs.target_sha }}
 
-      - name: Verify source version before building
-        env:
-          RELEASE_NUMBER: ${{ steps.check.outputs.release_number }}
+      - name: Verify fixed JEC game version before building
         run: |
           set -euo pipefail
-          grep -Fxq "DISTNAME = rogue52_${RELEASE_NUMBER}" Makefile || {
-            echo 'Update Makefile DISTNAME before preparing this release.' >&2; exit 1;
-          }
-          grep -Fxq "DISTNAME ?= rogue52_${RELEASE_NUMBER}" Makefile.win || {
-            echo 'Update Makefile.win DISTNAME before preparing this release.' >&2; exit 1;
-          }
-          grep -Fxq "**Rogue 5.2 JEC ${RELEASE_NUMBER}**" README.md || {
-            echo 'Update README.md release number before preparing this release.' >&2; exit 1;
+          grep -Fxq 'char *release = "5.2jec";' vers.c || {
+            echo 'vers.c must declare the fixed game version 5.2jec.' >&2
+            exit 1
           }
 
   build:
@@ -140,8 +133,6 @@ jobs:
 
       - name: Verify exact archives and distribution contents
         id: assets
-        env:
-          RELEASE_NUMBER: ${{ needs.check.outputs.release_number }}
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -153,8 +144,8 @@ jobs:
           }
           source_file="${sources[0]}"
           windows_file="${windows[0]}"
-          [[ "$(basename "$source_file")" == "rogue52_${RELEASE_NUMBER}-src.tar.gz" ]] || exit 1
-          [[ "$(basename "$windows_file")" == "rogue52_${RELEASE_NUMBER}-windows.zip" ]] || exit 1
+          [[ "$(basename "$source_file")" == "rogue52-src.tar.gz" ]] || exit 1
+          [[ "$(basename "$windows_file")" == "rogue52-windows.zip" ]] || exit 1
           contents=$(tar -tzf "$source_file")
           for item in .github/workflows/build.yml \
                       .github/workflows/build-core.yml \
