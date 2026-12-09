@@ -3,6 +3,8 @@ name: Build Rogue 5.2 JEC
 on:
   push:
     branches: [main]
+    tags:
+      - 'v[0-9][0-9][0-9]'
   pull_request:
   workflow_dispatch:
 
@@ -10,82 +12,140 @@ permissions:
   contents: read
 
 jobs:
-  unix:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: ubuntu-24.04, name: linux-x64 }
-          - { os: ubuntu-24.04-arm, name: linux-arm64 }
-          - { os: macos-15-intel, name: macos-intel }
-          - { os: macos-15, name: macos-arm64 }
+  # Ordinary pushes, pull requests and manual runs still build every platform.
+  build:
+    uses: ./.github/workflows/build-core.yml
+    permissions:
+      contents: read
 
-    runs-on: ${{ matrix.os }}
-
+  # Direct tag pushes also prepare a Release, without overwriting an existing one.
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      # Coordinate with the browser-triggered Prepare release workflow.
+      group: rogue52-release-${{ github.ref_name }}
+      cancel-in-progress: false
+    env:
+      GH_REPO: ${{ github.repository }}
     steps:
-      - uses: actions/checkout@v6
-
-      - name: Install Linux dependencies
-        if: runner.os == 'Linux'
+      - name: Check whether this Release already exists
+        id: existing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
         run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential pkg-config libncurses-dev
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'exists=true' >> "$GITHUB_OUTPUT"
+            echo "Release $TAG already exists; no changes will be made."
+            echo "Release $TAG already exists; it was not modified." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'exists=false' >> "$GITHUB_OUTPUT"
+          fi
 
-      - name: Configure and build both editions
+      - name: Checkout released commit and Homebrew template
+        if: steps.existing.outputs.exists == 'false'
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Download source distribution
+        if: steps.existing.outputs.exists == 'false'
+        uses: actions/download-artifact@v6
+        with:
+          name: release-source-tarball
+          path: release/source
+
+      - name: Download original Windows ZIP
+        if: steps.existing.outputs.exists == 'false'
+        uses: actions/download-artifact@v6
+        with:
+          name: release-windows-zip
+          path: release/windows
+
+      - name: Verify version and archives
+        if: steps.existing.outputs.exists == 'false'
+        id: assets
         run: |
-          sh ./configure
-          make
-          mkdir -p dist
-          cp rogue dist/
-          make clean
-          make PROGRAM=rogue_original SAVEFILE=rogue.save SCOREFILE=rogue.scr original
-          cp rogue_original dist/
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]{3}$ ]] || exit 1
+          release_number="${GITHUB_REF_NAME#v}"
+          shopt -s nullglob
+          sources=(release/source/*.tar.gz)
+          windows=(release/windows/*.zip)
+          (( ${#sources[@]} == 1 && ${#windows[@]} == 1 )) || {
+            echo 'Expected exactly one source tar.gz and one original Windows ZIP.' >&2
+            exit 1
+          }
+          source_file="${sources[0]}"
+          windows_file="${windows[0]}"
+          [[ "$(basename "$source_file")" == "rogue52_${release_number}-src.tar.gz" ]] || exit 1
+          [[ "$(basename "$windows_file")" == "rogue52_${release_number}-windows.zip" ]] || exit 1
+          tar -tzf "$source_file" > /dev/null
+          unzip -tq "$windows_file" > /dev/null
+          unzip -Z -1 "$windows_file" | grep -Fx 'Rogue 5.2/rogue52.exe' > /dev/null
+          unzip -Z -1 "$windows_file" | grep -Fx 'Rogue 5.2/rogue52_original.exe' > /dev/null
+          echo "source_file=$source_file" >> "$GITHUB_OUTPUT"
+          echo "windows_file=$windows_file" >> "$GITHUB_OUTPUT"
+          echo "release_number=$release_number" >> "$GITHUB_OUTPUT"
 
-      - name: Upload Unix binaries
+      - name: Generate and verify Homebrew Formula
+        if: steps.existing.outputs.exists == 'false'
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+          SOURCE_FILE: ${{ steps.assets.outputs.source_file }}
+        run: |
+          set -euo pipefail
+          python3 scripts/generate-homebrew-formulas.py \
+            --tag "$RELEASE_TAG" \
+            --source "$SOURCE_FILE" \
+            --output-dir homebrew-formulas
+          ruby -c homebrew-formulas/rogue52.rb
+
+      - name: Create draft Release from original archives
+        if: steps.existing.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          SOURCE_FILE: ${{ steps.assets.outputs.source_file }}
+          WINDOWS_FILE: ${{ steps.assets.outputs.windows_file }}
+          RELEASE_NUMBER: ${{ steps.assets.outputs.release_number }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $TAG now exists; refusing to overwrite it." >&2
+            exit 1
+          fi
+          gh release create "$TAG" "$SOURCE_FILE" "$WINDOWS_FILE" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+            --title "Rogue 5.2 JEC $RELEASE_NUMBER" \
+            --notes "Rogue 5.2 JEC $RELEASE_NUMBER source and Windows distribution."
+
+      - name: Upload generated Formula for manual Homebrew update
+        if: steps.existing.outputs.exists == 'false'
         uses: actions/upload-artifact@v6
         with:
-          name: rogue52-${{ matrix.name }}
-          path: dist/
+          name: homebrew-formulas-${{ github.ref_name }}
+          path: homebrew-formulas/
           if-no-files-found: error
 
-  windows:
-    runs-on: windows-2025
-
-    defaults:
-      run:
-        shell: msys2 {0}
-
-    steps:
-      - name: Configure Git line endings
-        shell: pwsh
-        run: git config --global core.autocrlf input
-
-      - uses: actions/checkout@v6
-
-      - name: Set up MSYS2 UCRT64
-        uses: msys2/setup-msys2@v2
-        with:
-          msystem: UCRT64
-          update: true
-          install: >-
-            make
-            zip
-            unzip
-            mingw-w64-ucrt-x86_64-gcc
-            mingw-w64-ucrt-x86_64-binutils
-            mingw-w64-ucrt-x86_64-pdcurses
-
-      - name: Build Windows distribution
+      - name: Summarize the Release assets
+        if: steps.existing.outputs.exists == 'false'
+        env:
+          SOURCE_FILE: ${{ steps.assets.outputs.source_file }}
+          WINDOWS_FILE: ${{ steps.assets.outputs.windows_file }}
         run: |
-          make dist.win
-          mkdir -p dist
-          unzip -q rogue52_*-windows.zip -d dist/
-          objdump -p rogue52.exe | grep 'DLL Name:' || true
-          objdump -p rogue52_original.exe | grep 'DLL Name:' || true
-
-      - name: Upload Windows distribution
-        uses: actions/upload-artifact@v6
-        with:
-          name: rogue52-windows-x64
-          path: dist/
-          if-no-files-found: error
+          set -euo pipefail
+          {
+            echo '### Prepared draft Release'
+            echo ''
+            sha256sum "$SOURCE_FILE" "$WINDOWS_FILE"
+            echo ''
+            echo 'Generated rogue52.rb is under this run’s Artifacts.'
+            echo 'Publish the draft Release before updating homebrew-game.'
+          } >> "$GITHUB_STEP_SUMMARY"

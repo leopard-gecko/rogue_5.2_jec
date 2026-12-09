@@ -33,7 +33,7 @@ CFILES = vers.c extern.c armor.c chase.c command.c daemon.c daemons.c \
 	rooms.c save.c scrolls.c state.c sticks.c things.c weapons.c wizard.c \
 	xcrypt.c mdport.c mach_dep.c
 OBJS = $(CFILES:.c=.o)
-MISC = .github/workflows/build.yml Makefile Makefile.win configure LICENSE.TXT README.md README_mac_linux_ja.md README_mac_linux_en.md README_windows_ja.md README_windows_en.md rogue.6 rogue.md rogue_jp.md rogue_en.txt rogue_ja.txt windows/rogue_windows.c windows/rogue.ico windows/rogue-icon.rc windows/README_binary_ja.txt windows/README_binary_en.txt
+MISC = .github/workflows/build.yml .github/workflows/build-core.yml .github/workflows/prepare-release.yml scripts/generate-homebrew-formulas.py homebrew/templates/rogue52.rb.in Makefile Makefile.win configure LICENSE.TXT README.md README_mac_linux_ja.md README_mac_linux_en.md README_windows_ja.md README_windows_en.md rogue.6 rogue.md rogue_jp.md rogue_en.txt rogue_ja.txt windows/rogue_windows.c windows/rogue.ico windows/rogue-icon.rc windows/README_binary_ja.txt windows/README_binary_en.txt
 # Sort also removes duplicates if a file is added to more than one list.
 DISTFILES = $(sort $(CFILES) $(HDRS) $(MISC))
 DOCS = README.md README_mac_linux_ja.md README_mac_linux_en.md README_windows_ja.md README_windows_en.md LICENSE.TXT rogue.md rogue_jp.md rogue_en.txt rogue_ja.txt
