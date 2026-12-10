@@ -54,37 +54,24 @@ jrogue_apply_rip_language(void)
     rip[8] = (char *) JSTR("                  |                  |", "                  |   killed by a    |");
 }
 
-static void
-grave_bounds(int row, int *left, int *right)
-{
-    switch (row)
-    {
-	case 9:  *left = 23; *right = 32; break;
-	case 10: *left = 22; *right = 33; break;
-	case 11: *left = 21; *right = 34; break;
-	case 12: *left = 20; *right = 35; break;
-	case 13: *left = 19; *right = 36; break;
-	default: *left = 19; *right = 36; break;
-    }
-}
-
+/* Follow the original 5.2 inscription placement.  Do not shorten a
+ * player name or a killer name to fit the stone: the historical drawing
+ * allowed long inscriptions to cross its frame.  Use terminal-cell widths
+ * rather than strlen() so the original centering works for UTF-8 too.
+ * Clamp only a negative starting column to keep curses coordinates valid.
+ */
 static void
 grave_text(int row, const char *text)
 {
-    int left, right, width, len, col, i;
-    char clip[PRBUF_SIZE];
+    int len, col;
 
-    grave_bounds(row, &left, &right);
-    width = right - left + 1;
-    utf8_display_truncate(clip, text, width, sizeof clip);
-    len = rogue_display_width(clip);
-    col = left + (width - len) / 2;
-    if (col < left)
-	col = left;
-    move(row, left);
-    for (i = 0; i < width; i++)
-	addch(' ');
-    mvaddstr(row, col, clip);
+    if (text == NULL)
+        text = "";
+    len = rogue_display_width(text);
+    col = 28 - (len + 1) / 2;
+    if (col < 0)
+        col = 0;
+    mvaddstr(row, col, text);
 }
 
 /* Score output is written after endwin(), through stdio instead of
@@ -101,46 +88,24 @@ score_newline(int terminal)
     putchar('\n');
 }
 
-/* Leave the last terminal column unused to avoid automatic line wrapping.
- * Unlike the old tab-separated printf, this formatter reserves space for
- * the cause of death before shortening an unusually long UTF-8 name. */
+/* Retain the original 5.2 score layout.  Names, causes and optional
+ * wizard annotations are printed in full, even if the terminal wraps the
+ * line.  The English rank/score/name fields use the original TAB separators.
+ * Only the language-specific sentence and character encoding differ.
+ */
 static void
 score_print_row(unsigned long rank, unsigned int points, const char *name,
                 const char *description, const char *annotation,
                 int punctuation)
 {
-    char prefix[48];
-    char shown_name[MAXSTR];
-    char suffix[PRBUF_SIZE];
-    char shown_suffix[PRBUF_SIZE];
-    int budget, name_cols;
-
-    snprintf(prefix, sizeof prefix, "%2lu %5u ", rank, points);
-    snprintf(suffix, sizeof suffix, "%s", description);
+    if (jrogue_lang_is_japanese)
+        printf("%2lu %5u ", rank, points);
+    else
+        printf("%lu\t%u\t", rank, points);
+    fputs(name, stdout);
+    fputs(description, stdout);
     if (annotation != NULL)
-    {
-        size_t used = strlen(suffix);
-        size_t remaining = sizeof suffix - used - 1;
-        size_t append_len = strlen(annotation);
-
-        if (append_len > remaining)
-            append_len = remaining;
-        memcpy(suffix + used, annotation, append_len);
-        suffix[used + append_len] = '\0';
-    }
-    budget = 79 - rogue_display_width(prefix) - (punctuation ?
-             (jrogue_lang_is_japanese ? 2 : 1) : 0);
-    if (budget < 0)
-        budget = 0;
-    utf8_display_truncate(shown_suffix, suffix, budget, sizeof shown_suffix);
-    name_cols = budget - rogue_display_width(shown_suffix);
-    if (name_cols < 0)
-        name_cols = 0;
-    utf8_display_truncate(shown_name, name, name_cols, sizeof shown_name);
-
-    fputs(prefix, stdout);
-    fputs(shown_name, stdout);
-    fputs(shown_suffix, stdout);
+        fputs(annotation, stdout);
     if (punctuation)
         fputs(jrogue_lang_is_japanese ? "。" : ".", stdout);
 }
@@ -396,15 +361,15 @@ void score(int amount, int flags, char monst)
           "Top Ten Rogueists:", stdout);
     score_newline(score_tty);
     fputs(jrogue_lang_is_japanese ? "順位  得点  名前" :
-          "Rank  Score Name", stdout);
+          "Rank\tScore\tName", stdout);
     score_newline(score_tty);
     for (scp = top_ten; scp <= &top_ten[9]; scp++)
     {
         if (!scp->sc_score)
             break;
 
-        /* Compose the fixed description before the user-defined name.
-         * Only the displayed name is shortened; score data is untouched. */
+        /* Compose the localized description, keeping the complete
+         * player name and full cause of death visible as in the original. */
         if (jrogue_lang_is_japanese)
         {
             if (scp->sc_flags == 0)
