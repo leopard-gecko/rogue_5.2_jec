@@ -214,7 +214,7 @@ void command(void)
 		    wrefresh(curscr);
 		when 'v' :
 		    after = FALSE;
-		    msg("rogue version %s. (mctesq was here)", release);
+		    msg("Rogue version %s. (mctesq was here)", "5.2");
 		when 'S' : 
 		    after = FALSE;
 		    if (save_game())
