@@ -214,7 +214,8 @@ void command(void)
 		    wrefresh(curscr);
 		when 'v' :
 		    after = FALSE;
-		    msg("Rogue version %s. (mctesq was here)", "5.2");
+		    msg(JSTR("ローグ バージョン 5.2. （マクテスク ここにあり）",
+		             "Rogue version 5.2. (mctesq was here)"));
 		when 'S' : 
 		    after = FALSE;
 		    if (save_game())
