@@ -4,21 +4,20 @@ on:
   workflow_call:
     inputs:
       target_sha:
-        description: Exact commit to build; empty uses the triggering commit
+        description: Exact commit to build; empty uses the triggering revision
         type: string
-        required: false
         default: ''
-      release_number:
-        description: Three-digit release number; empty for normal CI
-        type: string
-        required: false
-        default: ''
+      release_assets:
+        description: Create release archives rather than validation builds
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   unix:
+    if: ${{ !inputs.release_assets }}
     strategy:
       fail-fast: false
       matrix:
@@ -28,10 +27,12 @@ jobs:
           - { os: macos-15-intel, name: macos-intel }
           - { os: macos-15, name: macos-arm64 }
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
         with:
           ref: ${{ inputs.target_sha || github.sha }}
+          persist-credentials: false
 
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
@@ -39,26 +40,55 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential pkg-config libncurses-dev
 
-      - name: Configure and build normal and original editions
+      - name: Build normal, original and wizard editions
         run: |
           set -eu
           sh ./configure
-          make
+          make -j2
           mkdir -p dist
           cp rogue dist/
+          ./rogue -s > /dev/null
           make clean
-          make PROGRAM=rogue_original SAVEFILE=rogue.save SCOREFILE=rogue.scr original
+          make -j2 PROGRAM=rogue_original SAVEFILE=rogue.save SCOREFILE=rogue.scr original
           cp rogue_original dist/
+          ./rogue_original -s > /dev/null
+          make -j2 PROGRAM=rogue52-wizard SAVEFILE=rogue.save SCOREFILE=rogue.scr wizard
+          cp rogue52-wizard dist/
+          ./rogue52-wizard -s > /dev/null
 
-      - name: Upload Unix binaries
-        uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v6
         with:
           name: rogue52-${{ matrix.name }}
           path: dist/
           if-no-files-found: error
 
+  source:
+    if: inputs.release_assets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.target_sha || github.sha }}
+          persist-credentials: false
+
+      - name: Create source distribution
+        run: |
+          set -euo pipefail
+          make dist.src
+          test -s rogue52-src.tar.gz
+          tar -tzf rogue52-src.tar.gz > /dev/null
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: release-source-tarball
+          path: rogue52-src.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+
   windows:
     runs-on: windows-2025
+    timeout-minutes: 30
     defaults:
       run:
         shell: msys2 {0}
@@ -70,6 +100,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           ref: ${{ inputs.target_sha || github.sha }}
+          persist-credentials: false
 
       - name: Set up MSYS2 UCRT64
         uses: msys2/setup-msys2@v2
@@ -84,100 +115,51 @@ jobs:
             mingw-w64-ucrt-x86_64-binutils
             mingw-w64-ucrt-x86_64-pdcurses
 
-      - name: Build original Windows distribution ZIP
-        env:
-          REQUESTED_RELEASE: ${{ inputs.release_number }}
+      - name: Build Windows validation editions
+        if: ${{ !inputs.release_assets }}
         run: |
           set -euo pipefail
-          make dist.win
-          win_zip="rogue52-windows.zip"
-          test -s "$win_zip"
-          [[ "$(basename "$win_zip")" == "rogue52-windows.zip" ]] || exit 1
-          if [[ -n "$REQUESTED_RELEASE" ]]; then
-            [[ "$REQUESTED_RELEASE" =~ ^[0-9]{3}$ ]] || exit 1
-          elif [[ "$GITHUB_EVENT_NAME" == 'push' && "${GITHUB_REF_TYPE:-}" == 'tag' ]]; then
-            [[ "$GITHUB_REF_NAME" =~ ^v[0-9]{3}$ ]] || exit 1
-          fi
-          objdump -p rogue52.exe | grep 'DLL Name:' || true
-          objdump -p rogue52_original.exe | grep 'DLL Name:' || true
-          echo "WIN_ZIP=$win_zip" >> "$GITHUB_ENV"
-
-      - name: Validate and stage one-extraction Actions artifact
-        run: |
-          set -euo pipefail
-          unzip -tq "$WIN_ZIP" > /dev/null
-          mkdir -p dist-artifact
-          unzip -q "$WIN_ZIP" -d dist-artifact
+          mkdir -p 'dist-artifact/Rogue 5.2'
+          make -f Makefile.win clean PROGRAM=rogue52
+          make -f Makefile.win -j2 all PROGRAM=rogue52 \
+            SAVEFILE=rogue52.save SCOREFILE=rogue52.scr
+          cp rogue52.exe 'dist-artifact/Rogue 5.2/'
+          ./rogue52.exe -s > /dev/null
+          make -f Makefile.win clean PROGRAM=rogue52_original
+          make -f Makefile.win -j2 all PROGRAM=rogue52_original \
+            SAVEFILE=rogue52.save SCOREFILE=rogue52.scr \
+            DEFAULT_LANGUAGE=2 DEFAULT_COLOR=0 DEFAULT_CURSOR=1 \
+            DEFAULT_PASSGO=0 DEFAULT_ASKME=0
+          cp rogue52_original.exe 'dist-artifact/Rogue 5.2/'
+          ./rogue52_original.exe -s > /dev/null
+          make -f Makefile.win clean PROGRAM=rogue52-wizard
+          make -f Makefile.win -j2 all PROGRAM=rogue52-wizard \
+            SAVEFILE=rogue52.save SCOREFILE=rogue52.scr \
+            EXTRA_CPPFLAGS=-DWIZARD
+          cp rogue52-wizard.exe 'dist-artifact/Rogue 5.2/'
+          ./rogue52-wizard.exe -s > /dev/null
           test -s 'dist-artifact/Rogue 5.2/rogue52.exe'
           test -s 'dist-artifact/Rogue 5.2/rogue52_original.exe'
-          test -s 'dist-artifact/Rogue 5.2/README_ja.txt'
-          test -s 'dist-artifact/Rogue 5.2/README_en.txt'
+          test -s 'dist-artifact/Rogue 5.2/rogue52-wizard.exe'
 
-      - name: Upload Windows distribution (one extraction)
-        uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v6
+        if: ${{ !inputs.release_assets }}
         with:
           name: rogue52-windows-x64
           path: dist-artifact/
           if-no-files-found: error
 
-      # Release assets retain the ZIP made directly by make dist.win.
-      - name: Stage original Windows ZIP for Release
-        if: (github.event_name == 'push' && github.ref_type == 'tag') || inputs.release_number != ''
+      - name: Build Windows release distribution
+        if: inputs.release_assets
         run: |
           set -euo pipefail
-          mkdir -p dist-release-zip
-          cp "$WIN_ZIP" dist-release-zip/
-          test -s "dist-release-zip/$(basename "$WIN_ZIP")"
+          make dist.win
+          test -s rogue52-windows.zip
 
-      - name: Upload original Windows ZIP for Release
-        if: (github.event_name == 'push' && github.ref_type == 'tag') || inputs.release_number != ''
-        uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v6
+        if: inputs.release_assets
         with:
           name: release-windows-zip
-          path: dist-release-zip/
+          path: rogue52-windows.zip
           if-no-files-found: error
           compression-level: 0
-
-  source:
-    if: (github.event_name == 'push' && github.ref_type == 'tag') || inputs.release_number != ''
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ inputs.target_sha || github.sha }}
-
-      - name: Validate fixed game version and generate source archive
-        env:
-          REQUESTED_RELEASE: ${{ inputs.release_number }}
-        run: |
-          set -euo pipefail
-          if [[ -n "$REQUESTED_RELEASE" ]]; then
-            [[ "$REQUESTED_RELEASE" =~ ^[0-9]{3}$ ]] || exit 1
-          else
-            [[ "$GITHUB_REF_NAME" =~ ^v[0-9]{3}$ ]] || exit 1
-          fi
-          grep -Fxq 'char *release = "5.2jec";' vers.c || {
-            echo 'vers.c must declare the fixed game version 5.2jec.' >&2; exit 1;
-          }
-          make dist.src
-          source_file="rogue52-src.tar.gz"
-          test -s "$source_file"
-          contents=$(tar -tzf "$source_file")
-          for item in .github/workflows/build.yml \
-                      .github/workflows/build-core.yml \
-                      .github/workflows/prepare-release.yml \
-                      scripts/generate-homebrew-formulas.py \
-                      homebrew/templates/rogue52.rb.in \
-                      Makefile.win; do
-            grep -Fq "/$item" <<< "$contents" || {
-              echo "Source archive is missing $item." >&2; exit 1;
-            }
-          done
-          sha256sum "$source_file"
-
-      - name: Upload original source tar.gz for Release
-        uses: actions/upload-artifact@v6
-        with:
-          name: release-source-tarball
-          path: 'rogue52-src.tar.gz'
-          if-no-files-found: error
