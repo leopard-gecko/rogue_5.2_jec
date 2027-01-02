@@ -447,7 +447,7 @@ int rs_read_booleans(int inf, bool *i, int count)
     {
         if (value != count)
         {
-            printf(JSTR("ブール値ブロックが正しくありません。%d != 要求数 %d\n",
+            printf(JSTR("ブール値ブロックが正しくありません。%d != 要求数 %d。\n",
                         "Invalid booleans block. %d != requested %d\n"),
                    value, count); 
             format_error = TRUE;
@@ -631,7 +631,7 @@ int rs_read_string(int inf, char *s, int max)
     {
         if (len < 0 || len > max)
         {
-            printf(JSTR("復元中の文字列長が正しくありません。%d > %d\n",
+            printf(JSTR("復元中の文字列長が正しくありません。%d > %d。\n",
                         "String length invalid while restoring. %d > %d\n"),
                    len, max);
             rs_print_bad_format();
@@ -663,7 +663,7 @@ int rs_read_new_string(int inf, char **s)
     {
         if (len < 0 || len > RS_MAX_SAVED_STRING)
         {
-            printf(JSTR("保存された文字列長が正しくありません。%d\n",
+            printf(JSTR("保存された文字列長が正しくありません。%d。\n",
                         "Saved string length invalid. %d\n"), len);
             rs_print_bad_format();
             format_error = TRUE;
@@ -698,7 +698,7 @@ int rs_read_string_index(int inf, const char *master[], int maxindex,
     {
         if (i > maxindex)
         {
-            printf(JSTR("文字列インデックスが範囲外です。%d > %d\n",
+            printf(JSTR("文字列インデックスが範囲外です。%d > %d。\n",
                         "String index is out of range. %d > %d\n"),
                    i, maxindex);
             rs_print_bad_format();
@@ -764,7 +764,7 @@ int rs_read_new_strings(int inf, char **s, int count)
             
                 if (len < 0 || len > RS_MAX_SAVED_STRING)
                 {
-                    printf(JSTR("保存された文字列長が正しくありません。%d\n",
+                    printf(JSTR("保存された文字列長が正しくありません。%d。\n",
                                 "Saved string length invalid. %d\n"), len);
                     rs_print_bad_format();
                     format_error = TRUE;
@@ -848,7 +848,7 @@ int rs_read_window(int inf, WINDOW *win)
     {
         if ((unsigned int)id != RSID_WINDOW)
         {
-            printf(JSTR("ヘッダIDが正しくありません。%x != %x(RSID_WINDOW)\n",
+            printf(JSTR("ヘッダIDが正しくありません。%x != %x(RSID_WINDOW)。\n",
                         "Invalid head id. %x != %x(RSID_WINDOW)\n"),
                    id, RSID_WINDOW);
             rs_print_bad_format();
@@ -860,7 +860,7 @@ int rs_read_window(int inf, WINDOW *win)
             rs_read_int(inf,&maxcols);
             if (maxlines < 0 || maxcols < 0 || maxlines > height || maxcols > width)
             {
-               printf(JSTR("保存された画面サイズが正しくありません。%dx%d > %dx%d\n",
+               printf(JSTR("保存された画面サイズが正しくありません。%dx%d > %dx%d。\n",
                            "Saved screen size is invalid. %dx%d > %dx%d\n"),
                       maxcols, maxlines, width, height);
                rs_print_bad_format();
@@ -935,7 +935,7 @@ int rs_read_daemons(int inf, struct delayed_action *d_list, int count)
     {
         if ((unsigned int)id != RSID_DAEMONS)
         {
-            printf(JSTR("IDが正しくありません。%x != %x(RSID_DAEMONS)\n",
+            printf(JSTR("IDが正しくありません。%x != %x(RSID_DAEMONS)。\n",
                         "Invalid id. %x != %x(RSID_DAEMONS)\n"),
                    id, RSID_DAEMONS);
             rs_print_bad_format();
@@ -1019,7 +1019,7 @@ int rs_read_magic_items(int inf, struct magic_item *mi, int count)
     {
         if ((unsigned int)id != RSID_MAGICITEMS)
         {
-            printf(JSTR("IDが正しくありません。%x != %x(RSID_MAGICITEMS)\n",
+            printf(JSTR("IDが正しくありません。%x != %x(RSID_MAGICITEMS)。\n",
                         "Invalid id. %x != %x(RSID_MAGICITEMS)\n"),
                    id, RSID_MAGICITEMS);
             rs_print_bad_format();
@@ -1214,7 +1214,7 @@ int rs_read_object(int inf, THING *o)
     {
         if ((unsigned int)id != RSID_OBJECT)
         {
-            printf(JSTR("IDが正しくありません。%x != %x(RSID_OBJECT)\n",
+            printf(JSTR("IDが正しくありません。%x != %x(RSID_OBJECT)。\n",
                         "Invalid id. %x != %x(RSID_OBJECT)\n"),
                    id, RSID_OBJECT);
             rs_print_bad_format();
@@ -1580,7 +1580,7 @@ int rs_read_thing_list(int inf, THING **list)
     {
         if ((unsigned int)id != RSID_MONSTERLIST)
         {
-            printf(JSTR("IDが正しくありません。%x != %x(RSID_MONSTERLIST)\n",
+            printf(JSTR("IDが正しくありません。%x != %x(RSID_MONSTERLIST)。\n",
                         "Invalid id. %x != %x(RSID_MONSTERLIST)\n"),
                    id, RSID_MONSTERLIST);
             rs_print_bad_format();
@@ -1641,7 +1641,7 @@ int rs_read_monsters(int inf, struct monster *m, int count)
     {
         if ((unsigned int)id != RSID_MONSTERS)
         {
-            printf(JSTR("IDが正しくありません。%x != %x(RSID_MONSTERS)\n",
+            printf(JSTR("IDが正しくありません。%x != %x(RSID_MONSTERS)。\n",
                         "Invalid id. %x != %x(RSID_MONSTERS)\n"),
                    id, RSID_MONSTERS);
             rs_print_bad_format();

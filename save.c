@@ -378,7 +378,7 @@ gotfile:
 	if ((savef = md_save_fopen(file_name)) == NULL)
 	{
 	    if (jrogue_lang_is_japanese)
-		msg("セーブファイルを作成できません：%s", file_name);
+		msg("セーブファイルを作成できません：%s。", file_name);
 	    else
 		msg("%s", strerror(errno));	/* fake perror() */
 	}
@@ -511,7 +511,7 @@ int restore(char * file, char * * envp)
     if ((inf = md_file_open(file, O_RDONLY, 0)) < 0)
     {
 	if (jrogue_lang_is_japanese)
-	    printf("セーブファイル %s を開けません\n", file);
+	    printf("セーブファイル %s を開けません。\n", file);
 	else
 	    perror(file);
 	return FALSE;

@@ -157,7 +157,7 @@ void wanderer(void)
     runto(&tp->t_pos, &hero);
 #ifdef WIZARD
     if (wizard)
-	msg(JSTR("%sがさまよい始めた", "started a wandering %s"), monsters[tp->t_type-'A'].m_name);
+	msg(JSTR("%sがさまよい始めた。", "started a wandering %s"), monsters[tp->t_type-'A'].m_name);
 #endif
 }
 

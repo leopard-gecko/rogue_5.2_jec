@@ -323,9 +323,10 @@ int lock_sc(void)
         if (attempt < 49)
             md_delay(100);
     }
-    fprintf(stderr, "%s: %s\n",
+    fprintf(stderr, "%s: %s%s\n",
             JSTR("スコアファイルをロックできませんでした",
-                 "Could not lock score file"), strerror(errno));
+                 "Could not lock score file"), strerror(errno),
+            jrogue_lang_is_japanese ? "。" : "");
     fflush(stderr);
     return FALSE;
 #else
